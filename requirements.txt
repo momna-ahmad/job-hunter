@@ -8,3 +8,4 @@ pypdf
 streamlit
 langgraph
 langchain-core
+supabase 

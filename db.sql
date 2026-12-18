@@ -59,3 +59,46 @@ create table run_logs (
 
 -- Insert default config row
 insert into config (id) values (gen_random_uuid());
+
+-- Manually maintained career profile data from the Streamlit dashboard
+create table profile_projects (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  description text not null default '',
+  technologies jsonb not null default '[]'::jsonb,
+  url text,
+  start_date date,
+  end_date date,
+  created_at timestamptz not null default now()
+);
+
+create table profile_skills (
+  id uuid primary key default gen_random_uuid(),
+  name text not null unique,
+  proficiency text,
+  years_experience int,
+  created_at timestamptz not null default now()
+);
+
+create table profile_education (
+  id uuid primary key default gen_random_uuid(),
+  institution text not null,
+  degree text not null default '',
+  field_of_study text not null default '',
+  description text not null default '',
+  start_date date,
+  end_date date,
+  created_at timestamptz not null default now()
+);
+
+create table profile_experience (
+  id uuid primary key default gen_random_uuid(),
+  company text not null,
+  title text not null,
+  location text not null default '',
+  description text not null default '',
+  start_date date,
+  end_date date,
+  currently_working boolean not null default false,
+  created_at timestamptz not null default now()
+);

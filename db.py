@@ -1,7 +1,18 @@
 import os
 import uuid
 from dotenv import load_dotenv
-from models import Config, Job, MatchProfile, Resume, RunLog
+from models import (
+    Base,
+    Config,
+    Job,
+    MatchProfile,
+    ProfileEducation,
+    ProfileExperience,
+    ProfileProject,
+    ProfileSkill,
+    Resume,
+    RunLog,
+)
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session
 
@@ -12,6 +23,19 @@ engine = create_engine(
         "postgres://", "postgresql://"
     )  # standard URL fix
 )
+
+
+def initialize_profile_tables():
+    """Create the profile dashboard tables if they do not exist yet."""
+    Base.metadata.create_all(
+        bind=engine,
+        tables=[
+            ProfileProject.__table__,
+            ProfileSkill.__table__,
+            ProfileEducation.__table__,
+            ProfileExperience.__table__,
+        ],
+    )
 
 
 # Generic Helper for inserts

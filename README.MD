@@ -1,5 +1,14 @@
-matcher: matches jobs description to resumes and scores them based on similaroty
-score jobs : fetches jobs that havent been assigned a score corresponding to a resume and sends them to matcher 
-fetch_jobs : fetches jobs from jsearch api using the keywords in config table 
-resume_parser: function s to upload resume to supabase and extract text and skills (deterministic for now)
-app.py : streamlit gui
+## Career Profile Dashboard
+
+The Streamlit app is the starting point for entering profile data manually:
+projects, skills, education, and work experience. It stores these records in
+the PostgreSQL database configured by `DATABASE_URL` (intended to be Neon).
+The dashboard creates its profile tables on startup if they do not exist.
+
+Run it with:
+
+```powershell
+streamlit run app.py
+```
+
+The current dashboard is single-user and does not require resume upload.
