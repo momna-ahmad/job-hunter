@@ -43,6 +43,9 @@ class Job(Base):
   location: Mapped[str | None] = mapped_column(Text, nullable=True)
   url: Mapped[str] = mapped_column(Text, unique=True, nullable=False)
   jd_text: Mapped[str | None] = mapped_column(Text, nullable=True)
+  requirements: Mapped[dict[str, Any] | None] = mapped_column(
+      JSONB, nullable=True
+  )
   job_key_hash: Mapped[str] = mapped_column(Text, unique=True, nullable=False)
   discovered_at: Mapped[datetime] = mapped_column(
       DateTime(timezone=True), server_default=func.now()

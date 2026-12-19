@@ -1,15 +1,23 @@
+import logging
 import os
 import requests
 from dotenv import load_dotenv
 import psycopg2
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, select
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.dialects.postgresql import insert
 from typing import Any, Dict, List
 from models import Job
 import hashlib
+from job_requirements import (
+    RequirementExtractionError,
+    RequirementTokenLimitError,
+    extract_job_requirements,
+)
 
 load_dotenv()
+
+logger = logging.getLogger(__name__)
 
 RAPIDAPI_KEY = os.getenv("JSEARCH_API_KEY")
 RAPIDAPI_HOST = "jsearch.p.rapidapi.com"
@@ -56,8 +64,8 @@ def fetch_jobs(query: str, page: int = 1, num_pages: int = 1, remote_only: bool 
         return []
 
 # function to save jobs to database
-def save_jobs_to_neon(jobs_data: List[Dict[str, Any]]) -> int:
-    """Bulk inserts job records into the Neon PostgreSQL database."""
+def save_jobs_to_neon(jobs_data: List[Dict[str, Any]]) -> tuple[int, int]:
+    """Normalize, enrich, and insert new JSearch jobs into Neon."""
     records = [
         map_jsearch_to_dict(job)
         for job in jobs_data
@@ -67,21 +75,60 @@ def save_jobs_to_neon(jobs_data: List[Dict[str, Any]]) -> int:
     ]
 
     if not records:
-        return 0
+        return 0, 0
 
-    stmt = (
-        insert(Job)
-        .values(records)
-        .on_conflict_do_nothing(index_elements=["job_key_hash"])
-    )
+    records_by_hash = {record["job_key_hash"]: record for record in records}
+    unique_records = list(records_by_hash.values())
 
     with SessionLocal() as session:
-        result = session.execute(stmt)
-        session.commit()
-        inserted_count = result.rowcount
+        existing_hashes = set(
+            session.scalars(
+                select(Job.job_key_hash).where(
+                    Job.job_key_hash.in_(records_by_hash)
+                )
+            ).all()
+        )
 
-    total_valid = len(records)
-    skipped_count = max(0, total_valid - inserted_count)
+    new_records = [
+        record
+        for record in unique_records
+        if record["job_key_hash"] not in existing_hashes
+    ]
+
+    for record in new_records:
+        description = record["jd_text"]
+        if not description:
+            continue
+        try:
+            requirements = extract_job_requirements(description)
+            record["requirements"] = requirements.model_dump(mode="json")
+        except RequirementTokenLimitError as exc:
+            logger.warning(
+                "Skipping LLM extraction for job %s due to token limit; "
+                "saving the original job description and continuing: %s",
+                record["external_id"] or record["job_key_hash"],
+                exc,
+            )
+        except RequirementExtractionError as exc:
+            logger.warning(
+                "Could not extract requirements for job %s: %s",
+                record["external_id"] or record["job_key_hash"],
+                exc,
+            )
+
+    inserted_count = 0
+    if new_records:
+        stmt = (
+            insert(Job)
+            .values(new_records)
+            .on_conflict_do_nothing(index_elements=["job_key_hash"])
+        )
+        with SessionLocal() as session:
+            result = session.execute(stmt)
+            session.commit()
+            inserted_count = result.rowcount or 0
+
+    skipped_count = max(0, len(records) - inserted_count)
 
     return inserted_count, skipped_count
 
@@ -121,5 +168,6 @@ def map_jsearch_to_dict(job: Dict[str, Any]) -> Dict[str, Any]:
         "location": location,
         "url": url,
         "jd_text": jd_text,
+        "requirements": None,
         "job_key_hash": job_key_hash,
     }

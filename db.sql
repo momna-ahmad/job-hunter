@@ -29,6 +29,7 @@ create table jobs (
   location text,
   url text unique not null,
   jd_text text,
+  requirements jsonb,
   job_key_hash text unique not null,
   discovered_at timestamptz not null default now()
 );
